@@ -1,0 +1,136 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "697f398d-d3c1-428e-9d2c-3de0ddab0ebf",
+        "options": {}
+      },
+      "id": "e1c34dba-3cab-4a0c-9114-dfad9fae3b10",
+      "name": "Receive Support Request1",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        880,
+        144
+      ],
+      "webhookId": "697f398d-d3c1-428e-9d2c-3de0ddab0ebf"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $('Receive Support Request1').item.json.body.Message }}",
+        "hasOutputParser": true,
+        "options": {
+          "systemMessage": "You are a support triage assistant. Analyze the customer message and classify it into:\n- category: The type of issue (e.g., Shipping, Refund, Technical, Billing, General)\n- priority: Urgency level (High, Medium, Low)\n- sentiment: Customer emotion (Positive, Neutral, Negative)\n- summary: A brief one-sentence summary of the issue\n\nReturn only the JSON object with these four keys."
+        }
+      },
+      "id": "872087c8-84f3-4ee4-8320-3172856d8f14",
+      "name": "Triage Agent1",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        1104,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "jsonSchemaExample": "{\n  \"category\": \"Shipping\",\n  \"priority\": \"High\",\n  \"sentiment\": \"Negative\",\n  \"summary\": \"Customer is requesting a refund because their order is one week late.\"\n}"
+      },
+      "id": "0b701c97-21fd-489f-8c5a-91869b199328",
+      "name": "Structured Output Parser1",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        1280,
+        368
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "// Retrieve webhook data safely using n8n's modern syntax\nconst webhookData = $(\"Receive Support Request1\").item.json.body || {};\n\n// If using the Structured Output Parser, n8n maps the JSON schema properties \n// directly to the incoming item root. We fall back to $json.output just in case.\nconst triageData = $json.output_parsed || $json;\n\nreturn {\n  timestamp: new Date().toISOString(),\n  customer: {\n    name: webhookData.customer_name || \"Unknown Customer\",\n    email: webhookData.customer_email || webhookData.email || \"No Email Provided\"\n  },\n  message: webhookData.message || \"Empty message text\",\n  triage: {\n    category: triageData.category || \"General\",\n    priority: triageData.priority || \"Medium\",\n    sentiment: triageData.sentiment || \"Neutral\",\n    summary: triageData.summary || \"No summary generated.\"\n  }\n};"
+      },
+      "id": "544a2153-5f83-4964-b75b-b1f3d018580f",
+      "name": "Merge Customer Data1",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1456,
+        144
+      ]
+    },
+    {
+      "parameters": {
+        "model": "openai/gpt-oss-120b",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        1104,
+        368
+      ],
+      "id": "9714b4a6-8061-40eb-9c1a-956334f850d2",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "vUZCArVGoqxTb59P",
+          "name": "Groq account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Receive Support Request1": {
+      "main": [
+        [
+          {
+            "node": "Triage Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Triage Agent1": {
+      "main": [
+        [
+          {
+            "node": "Merge Customer Data1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Structured Output Parser1": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "Triage Agent1",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Triage Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "pinData": {},
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "f9ed3d7a74af49934fb09a906771b0e18b36e8863692e18d29738cb07a14b85c"
+  }
+}
